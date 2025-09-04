@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>React Quiz App</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; transition: all 0.3s ease; }
+        .fade-in { animation: fadeIn 0.3s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .progress-bar { transition: width 0.3s ease; }
+        .button-tap { transform: scale(0.98); transition: transform 0.1s; }
+        .correct-answer { background: linear-gradient(135deg, #10b981, #059669); }
+        .incorrect-answer { background: linear-gradient(135deg, #ef4444, #dc2626); }
+        .selected-answer { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
+        
+        /* Dark mode toggle animation */
+        .toggle-switch {
+            position: relative;
+            width: 60px;
+            height: 30px;
+            background: linear-gradient(135deg, #fbbf24, #f59e0b);
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .toggle-switch.dark {
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+        }
+        
+        .toggle-circle {
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 24px;
+            height: 24px;
+            background: white;
+            border-radius: 50%;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .toggle-circle.dark {
+            transform: translateX(30px);
+        }
+        
+        /* Glassmorphism effect */
+        .glass {
+            backdrop-filter: blur(10px);
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .glass-dark {
+            backdrop-filter: blur(10px);
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        /* Floating animation */
+        .float {
+            animation: float 6s ease-in-out infinite;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+    </style>
+</head>
+<body class="min-h-screen transition-all duration-300">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, createContext, useContext } = React;
+
+        // Dark Mode Context
+        const DarkModeContext = createContext();
+
+        const useDarkMode = () => {
+            const context = useContext(DarkModeContext);
+            if (!context) {
+                throw new Error('useDarkMode must be used within a DarkModeProvider');
+            }
+            return context;
+        };
+
+        const DarkModeProvider = ({ children }) => {
+            const [isDarkMode, setIsDarkMode] = useState(false);
+
+            useEffect(() => {
+                const savedMode = localStorage.getItem('darkMode');
+                if (savedMode) {
+                    setIsDarkMode(JSON.parse(savedMode));
+                }
+            }, []);
+
+            useEffect(() => {
+                localStorage.setItem('darkMode', JSON.stringify(isDarkMode));
+                document.body.className = `min-h-screen transition-all duration-300 ${
+                    isDarkMode 
+                        ? 'bg-gradient-to-br from-gray-900 via-purple-900 to-violet-900' 
+                        : 'bg-gradient-to-br from-rose-50 via-pink-50 to-purple-50'
+                }`;
+            }, [isDarkMode]);
+
+            const toggleDarkMode = () => setIsDarkMode(!isDarkMode);
+
+            return (
+                <DarkModeContext.Provider value={{ isDarkMode, toggleDarkMode }}>
+                    {children}
+                </DarkModeContext.Provider>
+            );
+        };
+
+        // Data Layer - Questions Service
+        const questionsData = [
+            {
+                id: 1,
+                question: "Who was the first Prime Minister of India?",
+                options: ["Mahatma Gandhi", "Jawaharlal Nehru", "Sardar Patel", "Dr. Rajendra Prasad"],
+                correctAnswer: 1,
+                difficulty: "easy",
+                category: "Indian History"
+            },
+            {
+                id: 2,
+                question: "In which year did India gain independence?",
+                options: ["1946", "1947", "1948", "1949"],
+                correctAnswer: 1,
+                difficulty: "easy",
+                category: "Indian History"
+            },
+            {
+                id: 3,
+                question: "Who founded the Mauryan Empire?",
+                options: ["Ashoka", "Chandragupta Maurya", "Bindusara", "Chanakya"],
+                correctAnswer: 1,
+                difficulty: "medium",
+                category: "Indian History"
+            },
+            {
+                id: 4,
+                question: "The Quit India Movement was launched in which year?",
+                options: ["1940", "1941", "1942", "1943"],
+                correctAnswer: 2,
+                difficulty: "medium",
+                category: "Indian History"
+            },
+            {
+                id: 5,
+                question: "Who was known as the 'Iron Man of India'?",
+                options: ["Jawaharlal Nehru", "Subhas Chandra Bose", "Sardar Vallabhbhai Patel", "Bhagat Singh"],
+                correctAnswer: 2,
+                difficulty: "easy",
+                category: "Indian History"
+            },
+            {
+                id: 6,
+                question: "The Battle of Plassey was fought in which year?",
+                options: ["1757", "1764", "1761", "1767"],
+                correctAnswer: 0,
+                difficulty: "hard",
+                category: "Indian History"
+            },
+            {
+                id: 7,
+                question: "Who built the Red Fort in Delhi?",
+                options: ["Akbar", "Shah Jahan", "Aurangzeb", "Humayun"],
+                correctAnswer: 1,
+                difficulty: "medium",
+                category: "Indian History"
+            },
+            {
+                id: 8,
+                question: "The Sepoy Mutiny (First War of Independence) began in which year?",
+                options: ["1856", "1857", "1858", "1859"],
+                correctAnswer: 1,
+                difficulty: "medium",
+                category: "Indian History"
+            },
+            {
+                id: 9,
+                question: "Who was the last Mughal Emperor of India?",
+                options: ["Aurangzeb", "Shah Alam II", "Bahadur Shah Zafar", "Akbar Shah II"],
+                correctAnswer: 2,
+                difficulty: "hard",
+                category: "Indian History"
+            },
+            {
+                id: 10,
+                question: "The ancient university of Nalanda was located in which present-day state?",
+                options: ["Uttar Pradesh", "Bihar", "West Bengal", "Odisha"],
+                correctAnswer: 1,
+                difficulty: "hard",
+                category: "Indian History"
+            },
+            {
+                id: 11,
+                question: "Who wrote the national song 'Vande Mataram'?",
+                options: ["Rabindranath Tagore", "Bankim Chandra Chattopadhyay", "Sarojini Naidu", "Kavi Pradeep"],
+                correctAnswer: 1,
+                difficulty: "medium",
+                category: "Indian History"
+            },
+            {
+                id: 12,
+                question: "The Jallianwala Bagh massacre took place in which city?",
+                options: ["Delhi", "Lahore", "Amritsar", "Chandigarh"],
+                correctAnswer: 2,
+                difficulty: "easy",
+                category: "Indian History"
+            }
+        ];
+
+        // Custom Hooks
+        const useTimer = (initialTime, onTimeUp) => {
+            const [timeLeft, setTimeLeft] = useState(initialTime);
+            const [isActive, setIsActive] = useState(false);
+
+            useEffect(() => {
+                let timer;
+                if (isActive && timeLeft > 0) {
+                    timer = setTimeout(() => setTimeLeft(timeLeft - 1), 1000);
+                } else if (timeLeft === 0 && isActive) {
+                    onTimeUp();
+                    setIsActive(false);
+                }
+                return () => clearTimeout(timer);
+            }, [timeLeft, isActive, onTimeUp]);
+
+            const startTimer = () => {
+                setTimeLeft(initialTime);
+                setIsActive(true);
+            };
+
+            const stopTimer = () => setIsActive(false);
+            const resetTimer = () => {
+                setTimeLeft(initialTime);
+                setIsActive(false);
+            };
+
+            return { timeLeft, isActive, startTimer, stopTimer, resetTimer };
+        };
+
+        const useQuizState = () => {
+            const [questions, setQuestions] = useState([]);
+            const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+            const [selectedAnswer, setSelectedAnswer] = useState(null);
+            const [userAnswers, setUserAnswers] = useState([]);
+            const [score, setScore] = useState(0);
+            const [difficulty, setDifficulty] = useState('all');
+
+            const initializeQuiz = (selectedDifficulty) => {
+                let filteredQuestions = questionsData;
+                if (selectedDifficulty !== 'all') {
+                    filteredQuestions = questionsData.filter(q => q.difficulty === selectedDifficulty);
+                }
+                
+                const shuffled = [...filteredQuestions].sort(() => Math.random() - 0.5).slice(0, 8);
+                setQuestions(shuffled);
+                setCurrentQuestionIndex(0);
+                setSelectedAnswer(null);
+                setUserAnswers([]);
+                setScore(0);
+                setDifficulty(selectedDifficulty);
+            };
+
+            const submitAnswer = (answerIndex, timeTaken) => {
+                const currentQuestion = questions[currentQuestionIndex];
+                const isCorrect = answerIndex === currentQuestion.correctAnswer;
+                
+                const answerData = {
+                    questionId: currentQuestion.id,
+                    question: currentQuestion.question,
+                    selectedAnswer: answerIndex,
+                    correctAnswer: currentQuestion.correctAnswer,
+                    options: currentQuestion.options,
+                    isCorrect: isCorrect,
+                    timeTaken: timeTaken,
+                    category: currentQuestion.category
+                };
+
+                setUserAnswers(prev => [...prev, answerData]);
+                
+                if (isCorrect) {
+                    setScore(prev => prev + 1);
+                }
+            };
+
+            const nextQuestion = () => {
+                setCurrentQuestionIndex(prev => prev + 1);
+                setSelectedAnswer(null);
+            };
+
+            const resetQuiz = () => {
+                setQuestions([]);
+                setCurrentQuestionIndex(0);
+                setSelectedAnswer(null);
+                setUserAnswers([]);
+                setScore(0);
+            };
+
+            return {
+                questions,
+                currentQuestionIndex,
+                selectedAnswer,
+                setSelectedAnswer,
+                userAnswers,
+                score,
+                difficulty,
+                initializeQuiz,
+                submitAnswer,
+                nextQuestion,
+                resetQuiz
+            };
+        };
+
+        // Dark Mode Toggle Component
+        const DarkModeToggle = () => {
+            const { isDarkMode, toggleDarkMode } = useDarkMode();
+
+            return (
+                <div className="fixed top-6 right-6 z-50">
+                    <div className="flex items-center space-x-3">
+                        <span className={`text-sm font-medium ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
+                            {isDarkMode ? '🌙' : '☀️'}
+                        </span>
+                        <div 
+                            className={`toggle-switch ${isDarkMode ? 'dark' : ''}`}
+                            onClick={toggleDarkMode}
+                        >
+                            <div className={`toggle-circle ${isDarkMode ? 'dark' : ''}`}></div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Components
+        const Button = ({ children, onClick, disabled, variant = 'primary', className = '', ...props }) => {
+            const { isDarkMode } = useDarkMode();
+            const baseClasses = "font-semibold py-3 px-6 rounded-xl transition-all duration-200 transform hover:scale-105 shadow-lg hover:shadow-xl";
+            
+            const variants = {
+                primary: isDarkMode 
+                    ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:from-purple-700 hover:to-pink-700" 
+                    : "bg-gradient-to-r from-rose-500 to-pink-500 text-white hover:from-rose-600 hover:to-pink-600",
+                secondary: isDarkMode 
+                    ? "bg-gray-700 text-gray-200 hover:bg-gray-600" 
+                    : "bg-gray-200 text-gray-800 hover:bg-gray-300",
+                success: isDarkMode 
+                    ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:from-emerald-700 hover:to-teal-700" 
+                    : "bg-gradient-to-r from-emerald-500 to-teal-500 text-white hover:from-emerald-600 hover:to-teal-600",
+                disabled: isDarkMode 
+                    ? "bg-gray-700 text-gray-500 cursor-not-allowed transform-none" 
+                    : "bg-gray-300 text-gray-500 cursor-not-allowed transform-none"
+            };
+
+            const variantClass = disabled ? variants.disabled : variants[variant];
+
+            return (
+                <button
+                    onClick={onClick}
+                    disabled={disabled}
+                    className={`${baseClasses} ${variantClass} ${className}`}
+                    {...props}
+                >
+                    {children}
+                </button>
+            );
+        };
+
+        const ProgressBar = ({ current, total }) => {
+            const { isDarkMode } = useDarkMode();
+            const progress = (current / total) * 100;
+            
+            return (
+                <div className={`w-full rounded-full h-3 ${isDarkMode ? 'bg-gray-700' : 'bg-gray-200'}`}>
+                    <div 
+                        className="bg-gradient-to-r from-purple-500 to-pink-500 h-3 rounded-full progress-bar shadow-sm"
+                        style={{ width: `${progress}%` }}
+                    ></div>
+                </div>
+            );
+        };
+
+        const Timer = ({ timeLeft, isActive }) => {
+            const { isDarkMode } = useDarkMode();
+            
+            return (
+                <div className="flex items-center space-x-2">
+                    <span className="text-lg">⏱️</span>
+                    <span className={`text-xl font-bold ${
+                        timeLeft <= 10 
+                            ? 'text-red-500 animate-pulse' 
+                            : isDarkMode 
+                                ? 'text-gray-200' 
+                                : 'text-gray-700'
+                    }`}>
+                        {timeLeft}s
+                    </span>
+                </div>
+            );
+        };
+
+        const QuestionCard = ({ question, options, selectedAnswer, onAnswerSelect, disabled }) => {
+            const { isDarkMode } = useDarkMode();
+            
+            return (
+                <div className={`rounded-2xl shadow-2xl p-8 max-w-2xl w-full fade-in ${
+                    isDarkMode 
+                        ? 'bg-gray-800/80 backdrop-blur-lg border border-gray-700' 
+                        : 'bg-white/80 backdrop-blur-lg border border-white/20'
+                }`}>
+                    <div className="mb-8">
+                        <h2 className={`text-xl font-semibold leading-relaxed ${
+                            isDarkMode ? 'text-gray-100' : 'text-gray-800'
+                        }`}>
+                            {question}
+                        </h2>
+                    </div>
+
+                    <div className="space-y-4">
+                        {options.map((option, index) => (
+                            <button
+                                key={index}
+                                onClick={() => onAnswerSelect(index)}
+                                disabled={disabled}
+                                className={`w-full p-4 text-left rounded-xl border-2 transition-all duration-200 ${
+                                    selectedAnswer === index
+                                        ? 'selected-answer text-white border-purple-500 shadow-lg transform scale-105'
+                                        : disabled
+                                        ? isDarkMode
+                                            ? 'bg-gray-700 text-gray-500 border-gray-600 cursor-not-allowed'
+                                            : 'bg-gray-100 text-gray-500 border-gray-200 cursor-not-allowed'
+                                        : isDarkMode
+                                            ? 'bg-gray-700/50 hover:bg-gray-600/50 border-gray-600 hover:border-gray-500 hover:shadow-md text-gray-200'
+                                            : 'bg-gray-50 hover:bg-gray-100 border-gray-200 hover:border-gray-300 hover:shadow-md text-gray-800'
+                                }`}
+                            >
+                                <span className="font-medium mr-3 text-purple-500">
+                                    {String.fromCharCode(65 + index)}.
+                                </span>
+                                {option}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        const ScoreCard = ({ score, total, onRestart }) => {
+            const { isDarkMode } = useDarkMode();
+            const percentage = (score / total) * 100;
+            
+            const getScoreColor = () => {
+                if (percentage >= 80) return 'text-emerald-500';
+                if (percentage >= 60) return 'text-yellow-500';
+                return 'text-red-500';
+            };
+
+            const getScoreMessage = () => {
+                if (percentage >= 90) return 'Outstanding! 🎉';
+                if (percentage >= 80) return 'Excellent work! 👏';
+                if (percentage >= 60) return 'Good job! 👍';
+                if (percentage >= 40) return 'Not bad! 🤔';
+                return 'Keep practicing! 💪';
+            };
+
+            const getEmoji = () => {
+                if (percentage >= 80) return '🎉';
+                if (percentage >= 60) return '👏';
+                return '💪';
+            };
+
+            return (
+                <div className={`rounded-2xl shadow-2xl p-8 text-center fade-in float ${
+                    isDarkMode 
+                        ? 'bg-gray-800/80 backdrop-blur-lg border border-gray-700' 
+                        : 'bg-white/80 backdrop-blur-lg border border-white/20'
+                }`}>
+                    <div className="text-6xl mb-4">{getEmoji()}</div>
+                    <h1 className={`text-3xl font-bold mb-2 ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>
+                        Quiz Complete!
+                    </h1>
+                    <p className={`text-xl mb-4 ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
+                        {getScoreMessage()}
+                    </p>
+                    <div className={`text-5xl font-bold mb-6 ${getScoreColor()}`}>
+                        {score} / {total}
+                    </div>
+                    <div className={`text-lg mb-6 ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
+                        Score: {Math.round(percentage)}%
+                    </div>
+                    <Button onClick={onRestart} className="px-8">
+                        Take Quiz Again
+                    </Button>
+                </div>
+            );
+        };
+
+        const AnswerReview = ({ answers }) => {
+            const { isDarkMode } = useDarkMode();
+            
+            return (
+                <div className={`rounded-2xl shadow-2xl p-8 fade-in ${
+                    isDarkMode 
+                        ? 'bg-gray-800/80 backdrop-blur-lg border border-gray-700' 
+                        : 'bg-white/80 backdrop-blur-lg border border-white/20'
+                }`}>
+                    <h2 className={`text-2xl font-bold mb-6 ${isDarkMode ? 'text-gray-100' : 'text-gray-800'}`}>
+                        Review Your Answers
+                    </h2>
+                    <div className="space-y-6">
+                        {answers.map((answer, index) => (
+                            <div key={answer.questionId} className={`border-b pb-6 last:border-b-0 ${
+                                isDarkMode ? 'border-gray-700' : 'border-gray-200'
+                            }`}>
+                                <div className="flex items-start justify-between mb-3">
+                                    <div className="flex-1">
+                                        <h3 className={`text-lg font-semibold mb-2 ${
+                                            isDarkMode ? 'text-gray-100' : 'text-gray-800'
+                                        }`}>
+                                            {index + 1}. {answer.question}
+                                        </h3>
+                                        <span className={`text-sm px-3 py-1 rounded-full ${
+                                            isDarkMode 
+                                                ? 'bg-gray-700 text-gray-300' 
+                                                : 'bg-gray-100 text-gray-600'
+                                        }`}>
+                                            {answer.category}
+                                        </span>
+                                    </div>
+                                    <span className={`ml-4 px-4 py-2 rounded-full text-sm font-medium ${
+                                        answer.isCorrect 
+                                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200' 
+                                            : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+                                    }`}>
+                                        {answer.isCorrect ? '✓ Correct' : '✗ Incorrect'}
+                                    </span>
+                                </div>
+                                
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <p className={`text-sm font-medium mb-2 ${
+                                            isDarkMode ? 'text-gray-300' : 'text-gray-600'
+                                        }`}>
+                                            Your Answer:
+                                        </p>
+                                        <p className={`p-4 rounded-lg ${
+                                            answer.selectedAnswer === null 
+                                                ? isDarkMode 
+                                                    ? 'bg-gray-700 text-gray-400' 
+                                                    : 'bg-gray-100 text-gray-500'
+                                                : answer.isCorrect 
+                                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200' 
+                                                    : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+                                        }`}>
+                                            {answer.selectedAnswer === null 
+                                                ? 'No answer selected (time expired)' 
+                                                : answer.options[answer.selectedAnswer]
+                                            }
+                                        </p>
+                                    </div>
+                                    
+                                    <div>
+                                        <p className={`text-sm font-medium mb-2 ${
+                                            isDarkMode ? 'text-gray-300' : 'text-gray-600'
+                                        }`}>
+                                            Correct Answer:
+                                        </p>
+                                        <p className="p-4 rounded-lg bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200">
+                                            {answer.options[answer.correctAnswer]}
+                                        </p>
+                                    </div>
+                                </div>
+                                
+                                <div className={`mt-3 text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                                    Time taken: {answer.timeTaken} seconds
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        // Main App Component
+        const App = () => {
+            const [currentScreen, setCurrentScreen] = useState('start');
+            const quizState = useQuizState();
+            
+            const timer = useTimer(30, () => {
+                handleTimeUp();
+            });
+
+            const handleTimeUp = () => {
+                if (currentScreen === 'quiz') {
+                    quizState.submitAnswer(null, 30 - timer.timeLeft);
+                    handleNextQuestion();
+                }
+            };
+
+            const handleStartQuiz = (difficulty) => {
+                quizState.initializeQuiz(difficulty);
+                setCurrentScreen('quiz');
+                timer.startTimer();
+            };
+
+            const handleAnswerSelect = (answerIndex) => {
+                if (quizState.selectedAnswer === null) {
+                    quizState.setSelectedAnswer(answerIndex);
+                    timer.stopTimer();
+                }
+            };
+
+            const handleNextQuestion = () => {
+                quizState.submitAnswer(
+                    quizState.selectedAnswer, 
+                    30 - timer.timeLeft
+                );
+
+                if (quizState.currentQuestionIndex < quizState.questions.length - 1) {
+                    quizState.nextQuestion();
+                    timer.startTimer();
+                } else {
+                    setCurrentScreen('results');
+                }
+            };
+
+            const handleRestartQuiz = () => {
+                quizState.resetQuiz();
+                timer.resetTimer();
+                setCurrentScreen('start');
+            };
+
+            return (
+                <DarkModeProvider>
+                    <DarkModeToggle />
+                    {currentScreen === 'start' && (
+                        <StartScreen onStartQuiz={handleStartQuiz} />
+                    )}
+                    
+                    {currentScreen === 'quiz' && (
+                        <QuizScreen 
+                            quizState={quizState}
+                            timer={timer}
+                            onAnswerSelect={handleAnswerSelect}
+                            onNextQuestion={handleNextQuestion}
+                        />
+                    )}
+                    
+                    {currentScreen === 'results' && (
+                        <ResultsScreen 
+                            score={quizState.score}
+                            total={quizState.questions.length}
+                            answers={quizState.userAnswers}
+                            onRestart={handleRestartQuiz}
+                        />
+                    )}
+                </DarkModeProvider>
+            );
+        };
+
+        // Start Screen Component
+        const StartScreen = ({ onStartQuiz }) => {
+            const { isDarkMode } = useDarkMode();
+            const [selectedDifficulty, setSelectedDifficulty] = useState('all');
+
+            return (
+                <div className="min-h-screen flex items-center justify-center p-4">
+                    <div className={`rounded-2xl shadow-2xl p-8 max-w-md w-full fade-in float ${
+                        isDarkMode 
+                            ? 'bg-gray-800/80 backdrop-blur-lg border border-gray-700' 
+                            : 'bg-white/80 backdrop-blur-lg border border-white/20'
+                    }`}>
+                        <div className="text-center">
+                            <div className="text-6xl mb-4">🧠</div>
+                            <h1 className={`text-3xl font-bold mb-2 bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent`}>
+                                Quiz Challenge
+                            </h1>
+                            <p className={`mb-8 ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
+                                Test your knowledge with our interactive quiz!
+                            </p>
+                            
+                            <div className="mb-6">
+                                <label className={`block text-sm font-medium mb-2 ${
+                                    isDarkMode ? 'text-gray-300' : 'text-gray-700'
+                                }`}>
+                                    Choose Difficulty:
+                                </label>
+                                <select 
+                                    value={selectedDifficulty} 
+                                    onChange={(e) => setSelectedDifficulty(e.target.value)}
+                                    className={`w-full p-3 rounded-lg border focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all ${
+                                        isDarkMode 
+                                            ? 'bg-gray-700 border-gray-600 text-gray-200' 
+                                            : 'bg-white border-gray-300 text-gray-800'
+                                    }`}
+                                >
+                                    <option value="all">All Levels</option>
+                                    <option value="easy">Easy</option>
+                                    <option value="medium">Medium</option>
+                                    <option value="hard">Hard</option>
+                                </select>
+                            </div>
+
+                            <Button 
+                                onClick={() => onStartQuiz(selectedDifficulty)}
+                                className="w-full mb-6"
+                            >
+                                Start Quiz
+                            </Button>
+                            
+                            <div className={`text-sm space-y-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                                <p>• Up to 8 questions</p>
+                                <p>• 30 seconds per question</p>
+                                <p>• Multiple categories</p>
+                                <p>• Detailed results review</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Quiz Screen Component
+        const QuizScreen = ({ quizState, timer, onAnswerSelect, onNextQuestion }) => {
+            const { isDarkMode } = useDarkMode();
+            const currentQuestion = quizState.questions[quizState.currentQuestionIndex];
+            
+            return (
+                <div className="min-h-screen flex items-center justify-center p-4">
+                    <div className="w-full max-w-2xl">
+                        {/* Header */}
+                        <div className={`rounded-t-2xl p-6 shadow-lg ${
+                            isDarkMode 
+                                ? 'bg-gray-800/80 backdrop-blur-lg border border-gray-700' 
+                                : 'bg-white/80 backdrop-blur-lg border border-white/20'
+                        }`}>
+                            <div className="flex justify-between items-center mb-4">
+                                <span className={`text-sm font-medium ${
+                                    isDarkMode ? 'text-gray-300' : 'text-gray-600'
+                                }`}>
+                                    Question {quizState.currentQuestionIndex + 1} of {quizState.questions.length}
+                                </span>
+                                <Timer timeLeft={timer.timeLeft} isActive={timer.isActive} />
+                            </div>
+                            
+                            <ProgressBar 
+                                current={quizState.currentQuestionIndex + 1} 
+                                total={quizState.questions.length} 
+                            />
+                        </div>
+
+                        {/* Question */}
+                        <QuestionCard
+                            question={currentQuestion.question}
+                            options={currentQuestion.options}
+                            selectedAnswer={quizState.selectedAnswer}
+                            onAnswerSelect={onAnswerSelect}
+                            disabled={quizState.selectedAnswer !== null}
+                        />
+
+                        {/* Next Button */}
+                        <div className={`rounded-b-2xl p-6 shadow-lg ${
+                            isDarkMode 
+                                ? 'bg-gray-800/80 backdrop-blur-lg border border-gray-700' 
+                                : 'bg-white/80 backdrop-blur-lg border border-white/20'
+                        }`}>
+                            <div className="flex justify-end">
+                                <Button
+                                    onClick={onNextQuestion}
+                                    disabled={quizState.selectedAnswer === null}
+                                    variant="success"
+                                >
+                                    {quizState.currentQuestionIndex === quizState.questions.length - 1 
+                                        ? 'Finish Quiz' 
+                                        : 'Next Question'
+                                    }
+                                </Button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Results Screen Component
+        const ResultsScreen = ({ score, total, answers, onRestart }) => {
+            return (
+                <div className="min-h-screen py-8 px-4">
+                    <div className="max-w-4xl mx-auto space-y-8">
+                        <ScoreCard
+                            score={score}
+                            total={total}
+                            onRestart={onRestart}
+                        />
+                        <AnswerReview answers={answers} />
+                    </div>
+                </div>
+            );
+        };
+
+        // Render the App
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'979ee571b3bb5970',t:'MTc1NzAwMzY4Ny4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
